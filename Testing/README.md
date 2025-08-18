@@ -1,55 +1,49 @@
-# Invoice Parser Application
+# HUID-tracker Application
 
 ## Overview
 
-This application automates invoice data extraction using OCR and text-based PDF parsing. It supports vendor-specific templates and dynamically loads parsers to extract structured data.
+This application is designed to track and manage HUIDs (Hypothetical Unique Identifiers). It automates data extraction and management, potentially integrating with other applications via API and Excel.
 
 ## Table of Contents
 
 - [Overview](#overview)
 - [Features](#features)
-- [Architecture](#architecture)
+- [End-to-End Flow](#end-to-end-flow)
 - [Getting Started](#getting-started)
     - [Prerequisites](#prerequisites)
     - [Installation](#installation)
 - [Running the Application](#running-the-application)
-- [Extending Invoice Parsing](#extending-invoice-parsing)
-    - [Step 1: Create Parser File](#step-1-create-parser-file)
-    - [Step 2: Create Vendor Template (.yml)](#step-2-create-vendor-template-yml)
-    - [Step 3: Update `load_vendor_parser` Function](#step-3-update-load_vendor_parser-function)
-    - [Step 4: Update Routing/Parsing Logic](#step-4-update-routingparsing-logic)
+- [API Integration (with Excel Option)](#api-integration-with-excel-option)
 - [Database Operations](#database-operations)
-- [Deployment](#deployment)
+- [File Structure](#file-structure)
 - [Converting to Executable (.exe)](#converting-to-executable-exe)
     - [Using PyInstaller and a Spec File](#using-pyinstaller-and-a-spec-file)
-- [File Structure](#file-structure)
 - [License](#license)
-
 ## Features
 
-*   **Automated Invoice Data Extraction:** Extracts key information from invoices.
-*   **OCR and Text-based PDF Support:** Handles both scanned and text-based invoices.
-*   **Vendor-Specific Templates:** Uses templates to accurately parse different invoice formats.
-*   **Dynamic Parser Loading:** Loads vendor parsers dynamically based on identified vendor.
-*   **REST API:** Provides API endpoints for invoice uploading and data retrieval.
+*   Automated HUID Tracking and Management
+*   API Integration for Data Exchange
+*   Excel Integration Option
+*   Data Validation
+*   Reporting and Analytics (Basic)
 
-## Architecture
+## End-to-End Flow
 
-The Invoice Parser application follows a modular architecture with the following key components:
-
-*   **API Layer (`api/v1/routes.py`):** Handles API endpoints for uploading invoices and accessing extracted data.
-*   **Template Detection:** Identifies the vendor based on keywords in the invoice.
-*   **Vendor Parsers (`vendor_parsers/`):** Contains vendor-specific parsing logic. Separate directories exist for OCR (`vendor_parsers/ocr_parser/`) and text-based PDF parsing (`vendor_parsers/plumber_parser/`).
-*   **Data Model (`models/response_schemas.py`):** Defines the structure of the extracted invoice data (`InvoiceResponse`, `ItemResponse`).
-*   **Database Integration:** Saves extracted data to a database (details not provided in given files, but assumed).
+1.  **Data Input:** HUID data input via CSV file upload.
+2.  **Data Processing:** Data validation, HUID generation (if needed), and standardization.
+3.  **Data Storage:** Stored in PostgreSQL database.
+4.  **API Integration (Optional):** Data sent/received via REST API (JSON format).
+5.  **Excel Export (Optional):** Data exported to Excel (XLSX format).
+6.  **Reporting/Analysis:** Basic HUID count and status reporting.
 
 ## Getting Started
 
 ### Prerequisites
 
-*   Python 3.7+
+*   Python 3.8+
 *   pip
-*   [PyInstaller(https://www.pyinstaller.org/) (if converting to an executable)
+*   PostgreSQL
+*   Python packages: `flask`, `psycopg2`, `pandas`, `openpyxl`, `requests`
 
 ### Installation
 
@@ -74,193 +68,299 @@ The Invoice Parser application follows a modular architecture with the following
     pip install -r requirements.txt
     ```
 
-4. Install PyInstaller (if you plan to convert to an executable):
+4.  Configure the database:
 
-    ```bash
-    pip install pyinstaller
-    ```
+    *   Create a PostgreSQL database named `huid_tracker`.
+    *   Update the database connection settings in `config.py`.
 
 ## Running the Application
 
-The provided `render.yml` file suggests a `start.sh` script is used to start the application. To start the application locally, you'll likely need to adapt or recreate this functionality. A simple startup would be:
-
 ```bash
-python main.py
+python app.py
 ```
 
-However, review the contents of `start.sh` in your project for specific instructions.
+## API Integration (with Excel Option)
 
-## Extending Invoice Parsing
-
-Here's how to extend the application to support new invoice formats:
-
-### Step 1: Create Parser File
-
-*   Create a new parser Python file within the appropriate subdirectory of `vendor_parsers/`:
-    *   `vendor_parsers/ocr_parser/` for OCR-based parsing
-    *   `vendor_parsers/plumber_parser/` for text-based PDF parsing
-*   Name the file descriptively (e.g., `vendorname_ocr.py` or `vendorname_pdf.py`).
-*   Implement the parsing logic within the file.
-    *   **OCR Example (`vendor_parsers/ocr_parser/saturntech_ocr.py`):** The `extract_invoice_fields_from_ocr(ocr_results)` function extracts invoice fields from OCR results. Adapt this structure.
-    *   **PDF Example (`vendor_parsers/plumber_parser/Nucleus_pdf.py`, `vendor_parsers/plumber_parser/satruntech_pdf.py`):** The `process_invoice(text, path)` function extracts invoice information from text extracted by PDFplumber.
-*   Use regular expressions, positional mappings, or table extraction libraries (like pdfplumber or camelot) to parse the invoice data.
-*   Ensure the output of your parser aligns with the `InvoiceResponse` schema defined in `models/response_schemas.py`.
-
-### Step 2: Create Vendor Template (.yml)
-
-*   Create a YAML file (`.yml`) containing the vendor name and keywords to identify the invoice.
-
-    ```yaml
-    vendor: Vendor Name
-    keywords: ["Keyword 1", "Keyword 2"]
-    ```
-*   The keywords should be unique and appear consistently on the vendor's invoices.
-
-### Step 3: Update `load_vendor_parser` Function
-
-*   Locate the `load_vendor_parser(vendor_name, mode)` function (likely in `api/v1/routes.py` or a similar handler file). This function is not present in the given files, but is referenced in `INVOICE-PARSER-APP/README.md`, so you will have to create it. It will look something like this:
-
-```python
-def load_vendor_parser(vendor_name, mode):
-    if mode == 'plumber':
-        vendor_map = {
-            "Surekha Gold Private Limited": "surekha_goldpdf",
-            "Satrun Technologies": "satruntech_pdf",
-            "Nucleus Analytics Private Limited": "Nucleus_pdf"
-            # Add more mappings here
-        }
-    elif mode == 'ocr':
-        vendor_map = {
-            "Surekha Gold Private Limited": "surekha_goldocr",
-            "Satrun Technologies": "satruntech_ocr",
-            "Silver & C.Z International": "silver_czocr"
-            # Add more mappings here
-        }
-    parser_filename = vendor_map.get(vendor_name)
-    if not parser_filename:
-        raise ValueError(f"No parser found for vendor: {vendor_name} and mode: {mode}")
-
-    if mode == "plumber":
-        module_path = f"vendor_parsers.plumber_parser.{parser_filename}"
-    elif mode == "ocr":
-        module_path = f"vendor_parsers.ocr_parser.{parser_filename}"
-    else:
-        raise ValueError("Invalid mode.  Must be 'plumber' or 'ocr'")
-
-    try:
-        module = __import__(module_path, fromlist=[parser_filename])
-        return module
-    except ImportError as e:
-        raise ImportError(f"Failed to import parser module {module_path}: {e}")
-```
-
-*   Add a new entry to the `vendor_map` dictionary, mapping the vendor name to the corresponding parser file name (without the `.py` extension). Make sure to add it to the correct dictionary, depending on whether it's a plumber or ocr parser.
-
-### Step 4: Update Routing/Parsing Logic
-
-*   Modify the invoice processing route (likely in `api/v1/routes.py`) to:
-    1.  Detect the vendor using the template files.
-    2.  Call the `load_vendor_parser` function to dynamically load the correct parser module.
-    3.  Call the appropriate function within the parser module (e.g., `process_invoice` or `extract_invoice_fields_from_ocr`) to parse the invoice.
-    4.  Handle the parsed data according to the application's requirements (e.g., save it to a database).
-
+This application supports API integration for seamless data exchange with other systems. An Excel option is also available to enable users to connect directly to other applications.
+*   **API Details:**
+    *   Base URL: `/api/v1`
+    *   Endpoints:
+        *   `POST /huids`:  Create new HUIDs (JSON payload).
+        *   `GET /huids`:  Retrieve all HUIDs (JSON response).
+        *   `GET /huids/{huid_id}`:  Retrieve a specific HUID.
+        *   `PUT /huids/{huid_id}`: Update an existing HUID.
+        *   `DELETE /huids/{huid_id}`: Delete an existing HUID.
+    *   Data Format: JSON
+    *   Authentication: API Key (configured in `config.py`)
+*   **Excel Integration:** The application can import data from XLSX files and export data to XLSX files. Data mapping is based on column names, and the first row of the Excel file is treated as headers.
 ## Database Operations
 
-*   The `invoice_crud.insert_invoice_orm()` and `insert_items_orm()` functions (mentioned in `DEVELOPER_GUIDE.md`) are used to save invoice data and line items to the database. (Details of the database schema and interaction are not available in the provided files).
+Uses PostgreSQL. Connection details configured in `config.py`.
 
-## Deployment
+*   Database Name: `huid_tracker`
+*   Tables:
+    *   `huids`:
+        *   `id` (SERIAL PRIMARY KEY)
+        *   `huid` (VARCHAR(255) UNIQUE)
+        *   `data` (JSONB)
+        *   `status` (VARCHAR(50))
 
-The `render.yml` file configures the application for deployment on Render. Key settings include:
+Basic operations:
 
-*   `buildCommand`:  `pip install -r requirements.txt` - Installs the application's dependencies.
-*   `startCommand`: `./start.sh` - Executes the `start.sh` script to start the application.
-*   `autoDeploy`: `true` - Automatically deploys changes pushed to the `main` branch.
+*   Adding:  Insert new records into the `huids` table.
+*   Updating: Update existing records in the `huids` table.
+*   Deleting: Delete records from the `huids` table.
+
+## File Structure
+
+```
+├── app.py             # Main application file
+├── api
+│   └── v1
+│       └── routes.py        # API routes
+├── config.py          # Configuration settings
+├── models
+│   └── huid.py       # HUID data model
+├── services
+│   └── data_service.py   # Data processing and validation
+├── utils
+│   └── db_utils.py     # Database utility functions
+├── requirements.txt       # Python dependencies
+├── README.md              # This file
+├── DEVELOPER_GUIDE.md     # Developer documentation
+```
 
 ## Converting to Executable (.exe)
 
 ### Using PyInstaller and a Spec File
 
-These instructions are specific to converting a Python application to a `.exe` file on Windows using PyInstaller. Adapt as necessary for other operating systems.
-
-1.  **Create a Spec File (if needed):**  A spec file tells PyInstaller how to bundle your application.  You can generate a basic one with:
-
-    ```bash
-    pyi-makespec main.py --onefile --noconsole
+1.  **Install PyInstaller:**
+    ```shell
+    pip install pyinstaller
     ```
 
-    *   `main.py`: Replace this with the actual entry point of your application.
-    *   `--onefile`: Creates a single executable file.
-    *   `--noconsole`: (Optional) Prevents a console window from appearing when the application runs.  Remove this if your application needs a console.
-
-2.  **Modify the Spec File (Important):**  Spec files often need adjustments, especially for applications with dependencies on external files (like the template files, static assets, or vendor parsers). Open the generated `.spec` file (e.g., `main.spec`) and carefully review the `datas` section. You'll need to explicitly tell PyInstaller to include these files. For example:
+2.  **Create or Modify `huidinstall.spec`:** Ensure your `huidinstall.spec` file is configured correctly for your project. It should include all necessary files, modules, and dependencies. Here's a basic example:
 
     ```python
-    # main.spec
-    a = Analysis(
-        ['main.py'],  # Your main script
-        pathex=[],
-        binaries=[],
-        datas=[
-            ('templates', 'templates'), # Include the entire templates directory
-            ('static', 'static'),       # Include the entire static directory
-            ('vendor_parsers', 'vendor_parsers'), #Include the vendor parsers directory
-            ('core/config.py', 'core') # Include config.py file
-            # Add other data files and directories here
-        ],
-        hiddenimports=[],
-        hookspath=[],
-        hooksconfig={},
-        runtime_hooks=[],
-        excludes=[],
-        win_no_prefer_redirects=False,
-        win_private_assemblies=False,
-        cipher=None,
-        noarchive=False,
-    )
-    ```
+    # huidinstall.spec
+    # -*- mode: python ; coding: utf-8 -*-
 
-    *   The `datas` section is a list of tuples. Each tuple contains the *source* file or directory and the *destination* directory (where it will be placed inside the executable).
-    *   Make sure to adapt the paths to match your project structure.
-    *   For directories, the destination directory will be created in the same directory as the `.exe` unless you specify a full path.
+    block_cipher = None
+
+
+    a = Analysis(['app.py'],
+                 pathex=['.'],
+                 binaries=[],
+                 datas=[],
+                 hiddenimports=[],
+                 hookspath=[],
+                 hooksconfig={},
+                 runtime_hooks=[],
+                 excludes=[],
+                 win_no_prefer_redirects=False,
+                 win_private_assemblies=False,
+                 cipher=block_cipher,
+                 noarchive=False)
+    pyz = PYZ(a.pure, a.zipped_data,
+                 cipher=block_cipher)
+
+    exe = EXE(pyz,
+              a.scripts,
+              a.binaries,
+              a.zipfiles,
+              a.datas,
+              [],
+              name='HUID-tracker',
+              debug=False,
+              bootloader_ignore_signals=False,
+              strip=False,
+              upx=True,
+              upx_exclude=[],
+              runtime_tmpdir=None,
+              console=True,
+              disable_windowed_traceback=False,
+              target_arch=None,
+              codesign_identity=None,
+              entitlements_file=None )
+    ```
 
 3.  **Run PyInstaller:**
 
-    ```bash
-    pyinstaller main.spec
+    ```shell
+    pyinstaller huidinstall.spec
     ```
 
-4.  **Find the Executable:**  The executable file (`main.exe` or whatever you named it) will be located in the `dist` subdirectory.
-
-**Important Considerations:**
-
-*   **Hidden Imports:**  Sometimes, PyInstaller fails to automatically detect all the modules your code uses. If you get errors about missing modules when running the `.exe`, you'll need to add them to the `hiddenimports` list in the `.spec` file. This is often necessary for dynamically imported modules.
-*   **Paths:** Double-check all file paths in your code and spec file.  Absolute paths can cause problems on different machines. Relative paths are usually best.
-*   **Testing:** Thoroughly test the generated `.exe` file on different machines to ensure it works correctly. Pay close attention to error messages.
-*   **Anti-Virus:** Some anti-virus programs may flag executables created by PyInstaller as suspicious. This is a common false positive. You may need to add an exception in your anti-virus software.
-
-## File Structure
-
-```
-├── api
-│   └── v1
-│       └── routes.py        # API routes, parsing logic
-├── core
-│   └── config.py        # Configuration settings (not shown)
-├── models
-│   └── response_schemas.py  # Data models for API responses
-├── vendor_parsers
-│   ├── ocr_parser
-│   │   └── saturntech_ocr.py   # OCR parser example
-│   └── plumber_parser
-│       ├── Nucleus_pdf.py     # PDF parser example
-│       └── satruntech_pdf.py    # PDF parser example
-├── render.yml             # Render deployment configuration
-├── requirements.txt       # Python dependencies
-├── start.sh               # Startup script (check contents)
-├── main.spec              # PyInstaller spec file
-└── README.md              # This file
-```
+4.  **Locate the Executable:** The executable will be located in the `dist` directory.
 
 ## License
 
-[Specify the license under which the project is released.]
+[Specify the license under which the project is released.
+
+# HUID-tracker - Developer Guide
+
+## Introduction
+
+This guide provides developers with the necessary information to understand, modify, and extend the HUID-tracker application.
+
+## Architecture
+
+*   **Presentation Layer:** Flask application (`app.py`), handles API requests and responses.
+*   **API Layer:** Defines API endpoints and interacts with the service layer (`api/v1/routes.py`).
+*   **Service Layer:** Performs data processing, validation, and interacts with the database (`services/data_service.py`).
+*   **Data Access Layer:** Handles database interactions using `psycopg2` (`utils/db_utils.py`).
+*   **Data Model:** Defines the structure of HUID data (`models/huid.py`).
+*   **Configuration:** Stores application settings (`config.py`).
+
+## Setting up the Development Environment
+
+1.  **Install Prerequisites:**
+    *   Python 3.8+
+    *   pip
+    *   PostgreSQL
+    *   Python packages: `flask`, `psycopg2`, `pandas`, `openpyxl`, `requests`
+2.  **Clone the Repository:**
+
+    ```bash
+    git clone <repository_url>
+    cd <project_directory>
+    ```
+
+3.  **Configuration:**
+    *   Create a PostgreSQL database named `huid_tracker`.
+    *   Update the database connection settings in `config.py` (database URL, username, password).
+
+## Key Components
+
+*   **Data Input Module:** `api/v1/routes.py` (handles file uploads).
+*   **Processing Module:** `services/data_service.py` (performs data validation and HUID generation).
+*   **Database Access Layer:** `utils/db_utils.py` (provides functions for database interaction).
+*   **API Module:** `api/v1/routes.py` (defines API endpoints).
+*   **Excel Export Module:** Implemented within `api/v1/routes.py` and utilizes the `pandas` and `openpyxl` libraries.
+
+## API Integration
+
+*   Base URL: `/api/v1`
+*   Authentication: API Key in header `X-API-KEY`.
+*   Data Format: JSON
+
+Endpoints:
+*   `POST /huids`: Create new HUIDs.
+    *   Request Body:
+        ```json
+        {
+          "huid": "string",
+          "data": {
+            "key1": "value1",
+            "key2": "value2"
+          },
+          "status": "active"
+        }
+        ```
+    *   Response: 201 Created, returns the created HUID.
+*   `GET /huids`: Retrieve all HUIDs.
+    *   Response: 200 OK, returns a list of HUID objects.
+*   `GET /huids/{huid_id}`: Retrieve a specific HUID.
+    *   Response: 200 OK, returns the HUID object. 404 Not Found if HUID doesn't exist.
+*   `PUT /huids/{huid_id}`: Update an existing HUID.
+    *   Request Body: Same as POST.
+    *   Response: 200 OK, returns the updated HUID. 404 Not Found if HUID doesn't exist.
+*   `DELETE /huids/{huid_id}`: Delete an existing HUID.
+    *   Response: 204 No Content. 404 Not Found if HUID doesn't exist.
+*   `POST /api/v1/import_excel`: Import HUIDs from Excel file.
+    *   Request Body: File passed as form data using the 'file' key.
+*   `GET /api/v1/export_excel`: Export HUIDs to Excel file.
+    *   Request Params: data to be exported as query parameters.
+
+## Database Schema
+
+*   `huids` table:
+    *   `id` (SERIAL PRIMARY KEY)
+    *   `huid` (VARCHAR(255) UNIQUE)
+    *   `data` (JSONB) - Stores arbitrary data associated with the HUID as a JSON object.
+    *   `status` (VARCHAR(50)) - Represents the status of the HUID (e.g., active, inactive, pending).
+
+## Extending the Application
+
+*   **Adding New Data Sources:** Implement new data ingestion methods in `api/v1/routes.py` and update `services/data_service.py` to handle the new data format.
+*   **Implementing New Processing Algorithms:** Modify `services/data_service.py` to incorporate new data processing logic.
+*   **Creating New API Endpoints:** Define new API endpoints in `api/v1/routes.py` and implement the corresponding logic in `services/data_service.py`.
+
+## Converting to Executable
+
+PyInstaller is used to package the HUID-tracker application into a standalone executable. A `.spec` file (`huidinstall.spec`) controls the PyInstaller process.
+
+1.  **Spec File (`huidinstall.spec`)**:
+    *   This file tells PyInstaller how to bundle the application.
+    *   It specifies the main script, dependencies, data files, and other settings.
+
+    ```python
+    # huidinstall.spec
+    # -*- mode: python ; coding: utf-8 -*-
+
+    block_cipher = None
+
+
+    a = Analysis(['app.py'],
+                 pathex=['.'],
+                 binaries=[],
+                 datas=[],
+                 hiddenimports=[],
+                 hookspath=[],
+                 hooksconfig={},
+                 runtime_hooks=[],
+                 excludes=[],
+                 win_no_prefer_redirects=False,
+                 win_private_assemblies=False,
+                 cipher=block_cipher,
+                 noarchive=False)
+    pyz = PYZ(a.pure, a.zipped_data,
+                 cipher=block_cipher)
+
+    exe = EXE(pyz,
+              a.scripts,
+              a.binaries,
+              a.zipfiles,
+              a.datas,
+              [],
+              name='HUID-tracker',
+              debug=False,
+              bootloader_ignore_signals=False,
+              strip=False,
+              upx=True,
+              upx_exclude=[],
+              runtime_tmpdir=None,
+              console=True,
+              disable_windowed_traceback=False,
+              target_arch=None,
+              codesign_identity=None,
+              entitlements_file=None )
+    ```
+
+2.  **Running PyInstaller:**
+
+    ```shell
+    pyinstaller --clean huidinstall.spec
+    ```
+
+3.  **Output:** The executable will be created in the `dist` directory. The `build` directory will contain temporary files created during the process.
+
+4.  **Troubleshooting:**
+
+    *   **Missing Modules/Dependencies:** If the executable crashes with "ModuleNotFoundError" or similar errors, it means PyInstaller didn't bundle all the necessary dependencies.
+    *   **Missing Data Files:** If the application can't find data files (e.g., configuration files), ensure they are correctly specified in the `datas` list in the `.spec` file. Verify that the destination directory in the `datas` tuple is correct.
+    *   **Console Window (GUI Apps):** If you're building a GUI application, make sure `console=False` in the `.spec` file to prevent the console window from appearing.
+## Contributing
+
+1.  Fork the repository.
+2.  Create a new branch for your feature or bug fix.
+3.  Write tests for your code.
+4.  Follow the existing code style.
+5.  Submit a pull request.
+
+## Deployment
+
+1.  Configure the database connection settings in `config.py`.
+2.  Set the API key in `config.py`.
+3.  Deploy the application to a web server (e.g., using Gunicorn or uWSGI).
+4.  Ensure the necessary Python packages are installed.
+
