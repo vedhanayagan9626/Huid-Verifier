@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.db
+*.log
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Build/Dist
+dist/
+build/
+*.egg-info/
+
+# Large/temporary files
+*.pth
+*.zip
+
+# System/User files
+.cache/
+AppData/
+*.DS_Store
+Thumbs.db
