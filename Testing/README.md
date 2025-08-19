@@ -19,10 +19,11 @@ This application is designed to track and manage HUIDs (Hypothetical Unique Iden
 - [Converting to Executable (.exe)](#converting-to-executable-exe)
     - [Using PyInstaller and a Spec File](#using-pyinstaller-and-a-spec-file)
 - [License](#license)
+
 ## Features
 
 *   Automated HUID Tracking and Management
-*   API Integration for Data Exchange
+*   API Integration for Data Exchange(if you need you can add )
 *   Excel Integration Option
 *   Data Validation
 *   Reporting and Analytics (Basic)
@@ -31,10 +32,10 @@ This application is designed to track and manage HUIDs (Hypothetical Unique Iden
 
 1.  **Data Input:** HUID data input via CSV file upload.
 2.  **Data Processing:** Data validation, HUID generation (if needed), and standardization.
-3.  **Data Storage:** Stored in PostgreSQL database.
+3.  **Data Storage:** Stored in SQLite database.
 4.  **API Integration (Optional):** Data sent/received via REST API (JSON format).
 5.  **Excel Export (Optional):** Data exported to Excel (XLSX format).
-6.  **Reporting/Analysis:** Basic HUID count and status reporting.
+6.  **Reporting/Analysis:** Huid Matching and stage status reporting.
 
 ## Getting Started
 
@@ -42,15 +43,15 @@ This application is designed to track and manage HUIDs (Hypothetical Unique Iden
 
 *   Python 3.8+
 *   pip
-*   PostgreSQL
-*   Python packages: `flask`, `psycopg2`, `pandas`, `openpyxl`, `requests`
+*   SQLite
+*   Python packages: `flask`, `pandas`, `openpyxl`, `requests`, `easyocr`  other  pacjages in requirements.txt
 
 ### Installation
 
 1.  Clone the repository:
 
     ```bash
-    git clone <repository_url>
+    git clone https://github.com/CreativeTech730/HUID-Tracker
     cd <project_directory>
     ```
 
@@ -70,20 +71,20 @@ This application is designed to track and manage HUIDs (Hypothetical Unique Iden
 
 4.  Configure the database:
 
-    *   Create a PostgreSQL database named `huid_tracker`.
+    *   Create a SQLite database named `demohuid`. (you can change db name Because this db will be auto create when program execute)
     *   Update the database connection settings in `config.py`.
 
 ## Running the Application
 
 ```bash
-python app.py
+python run.py
 ```
 
 ## API Integration (with Excel Option)
 
 This application supports API integration for seamless data exchange with other systems. An Excel option is also available to enable users to connect directly to other applications.
-*   **API Details:**
-    *   Base URL: `/api/v1`
+*   **API Details:** (optional if your going to create or else you can conncet it to excel upload route)
+    *   Set  Base URL: `/api/v1`
     *   Endpoints:
         *   `POST /huids`:  Create new HUIDs (JSON payload).
         *   `GET /huids`:  Retrieve all HUIDs (JSON response).
@@ -92,39 +93,47 @@ This application supports API integration for seamless data exchange with other 
         *   `DELETE /huids/{huid_id}`: Delete an existing HUID.
     *   Data Format: JSON
     *   Authentication: API Key (configured in `config.py`)
+
 *   **Excel Integration:** The application can import data from XLSX files and export data to XLSX files. Data mapping is based on column names, and the first row of the Excel file is treated as headers.
+    * Endpoints:
+        * `POST /upload_excel` : #store a data from excel to databases => huiddetails, stage1(QCStage),stage2(WeighingStage) etc if stages extend.
+
 ## Database Operations
 
-Uses PostgreSQL. Connection details configured in `config.py`.
+Uses SQLite. Connection details configured in `config.py`.
 
-*   Database Name: `huid_tracker`
+*   Database Name: `demohuid`(you can change name)
 *   Tables:
-    *   `huids`:
-        *   `id` (SERIAL PRIMARY KEY)
-        *   `huid` (VARCHAR(255) UNIQUE)
-        *   `data` (JSONB)
-        *   `status` (VARCHAR(50))
+    *   `User`
+    *   `HuidDetails`
+    *   `HuidCapture`
+    *   `QCStage`
+    *   `WeighingStage`
+*   See a `models.py` file for understands its columns , datatype, contraints.
+
 
 Basic operations:
 
-*   Adding:  Insert new records into the `huids` table.
-*   Updating: Update existing records in the `huids` table.
-*   Deleting: Delete records from the `huids` table.
+*   Adding:  Insert new records into the `HuidDetails`, `QCStage`, `WeighingStage`table.
+*   Updating: Update existing records in the `HuidCapture` table and also update status to the stages tables.
+*   Deleting(not available right noe you can add it) : Delete records from the `HuidCapture` table.
 
 ## File Structure
 
 ```
-├── app.py             # Main application file
-├── api
-│   └── v1
-│       └── routes.py        # API routes
+├── run.py             # Main application file
+├── app
+│   └── static
+│       └── elements
+│       └── uploads
+│       └── js
+│   └── templates
+│   └── __init__.py
+│   └── models.py
+│   └── ocrtext.py
+│   └── routes.py
 ├── config.py          # Configuration settings
-├── models
-│   └── huid.py       # HUID data model
-├── services
-│   └── data_service.py   # Data processing and validation
-├── utils
-│   └── db_utils.py     # Database utility functions
+├── huidinstall.spec    # PyInstaller spec file
 ├── requirements.txt       # Python dependencies
 ├── README.md              # This file
 ├── DEVELOPER_GUIDE.md     # Developer documentation
@@ -145,56 +154,115 @@ Basic operations:
     # huidinstall.spec
     # -*- mode: python ; coding: utf-8 -*-
 
+    # -*- mode: python ; coding: utf-8 -*-
+
+    import sys
+    import os
+    from pathlib import Path
+    from PyInstaller.utils.hooks import collect_all
+    import logging
+
+    # === Collect packages ===
+    packages = [
+        "passlib", "pdf2image", "pymssql", "fastapi", "webview",
+        "ocrmypdf", "pdfplumber", "SQLAlchemy", "jinja2", "uvicorn"
+    ]
+
+    binaries, datas, hiddenimports = [], [], []
+    for pkg in packages:
+        try:
+            collected = collect_all(pkg)
+            binaries += collected[0]
+            datas += collected[1]
+            hiddenimports += collected[2]
+        except Exception:
+            pass  # avoid crash if package doesn't support collect_all
+
+    # === Application structure ===
+    base_dir = Path(os.getcwd()).resolve()
+
+    # Add app/templates
+    datas += [(str(base_dir / "app" / "templates"), "app/templates")]
+
+    # Add app/static (all subfolders & files)
+    datas += [(str(base_dir / "app" / "static"), "app/static")]
+
+    # Add .py application files from app/
+    for pyfile in (base_dir / "app").glob("*.py"):
+        datas.append((str(pyfile), "app"))
+
+    # Add app.ico
+    datas += [(str(base_dir / "app.ico"), ".")]
+
+    # === Logging Setup ===
+    log_dir = Path(os.getenv("APPDATA")) / "HUID Tracker" / "logs"
+    log_dir.mkdir(parents=True, exist_ok=True)
+    log_file = log_dir / "application.log"
+
+    logging.basicConfig(
+        filename=str(log_file),
+        filemode="a",
+        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+        level=logging.INFO
+    )
+
+    logger = logging.getLogger("pyinstaller-spec")
+    logger.info("PyInstaller spec execution started.")
+
     block_cipher = None
 
+    a = Analysis(
+        ["run.py"],
+        pathex=[os.getcwd()],
+        binaries=binaries,
+        datas=datas,
+        hiddenimports=hiddenimports,
+        hookspath=[],
+        hooksconfig={},
+        runtime_hooks=[],
+        excludes=[],
+        noarchive=False,
+        cipher=block_cipher,
+    )
 
-    a = Analysis(['app.py'],
-                 pathex=['.'],
-                 binaries=[],
-                 datas=[],
-                 hiddenimports=[],
-                 hookspath=[],
-                 hooksconfig={},
-                 runtime_hooks=[],
-                 excludes=[],
-                 win_no_prefer_redirects=False,
-                 win_private_assemblies=False,
-                 cipher=block_cipher,
-                 noarchive=False)
-    pyz = PYZ(a.pure, a.zipped_data,
-                 cipher=block_cipher)
+    pyz = PYZ(a.pure, a.zipped_data, cipher=block_cipher)
 
-    exe = EXE(pyz,
-              a.scripts,
-              a.binaries,
-              a.zipfiles,
-              a.datas,
-              [],
-              name='HUID-tracker',
-              debug=False,
-              bootloader_ignore_signals=False,
-              strip=False,
-              upx=True,
-              upx_exclude=[],
-              runtime_tmpdir=None,
-              console=True,
-              disable_windowed_traceback=False,
-              target_arch=None,
-              codesign_identity=None,
-              entitlements_file=None )
+    exe = EXE(
+        pyz,
+        a.scripts,
+        a.binaries,
+        a.zipfiles,
+        a.datas,
+        [],
+        name="HUID-Tracker",
+        debug=False,
+        bootloader_ignore_signals=False,
+        strip=False,
+        upx=True,
+        upx_exclude=[],
+        runtime_tmpdir=None,
+        console=False,
+        disable_windowed_traceback=False,
+        argv_emulation=False,
+        target_arch=None,
+        codesign_identity=None,
+        entitlements_file=None,
+        icon=str(base_dir / "app.ico"),
+    )
+
     ```
 
 3.  **Run PyInstaller:**
 
     ```shell
-    pyinstaller huidinstall.spec
+    `pyinstaller --clean huidinstall.spec`
     ```
 
 4.  **Locate the Executable:** The executable will be located in the `dist` directory.
 
 ## License
 
-[Specify the license under which the project is released.
+[Specify the license under which the project is released.]
 
 # HUID-tracker - Developer Guide
 
@@ -204,86 +272,77 @@ This guide provides developers with the necessary information to understand, mod
 
 ## Architecture
 
-*   **Presentation Layer:** Flask application (`app.py`), handles API requests and responses.
-*   **API Layer:** Defines API endpoints and interacts with the service layer (`api/v1/routes.py`).
-*   **Service Layer:** Performs data processing, validation, and interacts with the database (`services/data_service.py`).
-*   **Data Access Layer:** Handles database interactions using `psycopg2` (`utils/db_utils.py`).
-*   **Data Model:** Defines the structure of HUID data (`models/huid.py`).
-*   **Configuration:** Stores application settings (`config.py`).
+*   **Presentation Layer:** Flask application (`run.py`), is a root file.
+*   **API Layer:** Defines API endpoints and interacts with the service layer (`app/routes.py`).
+*   **Data Access Layer:** Handles database interactions using `SQLite` (`app/routes.puy.py`).
+*   **Data Model:** Defines the structure of HUID data (`app/models.py`).
+*   **Configuration:** Stores application settings (`app/config.py`).
 
 ## Setting up the Development Environment
 
 1.  **Install Prerequisites:**
     *   Python 3.8+
     *   pip
-    *   PostgreSQL
-    *   Python packages: `flask`, `psycopg2`, `pandas`, `openpyxl`, `requests`
+    *   SQLite
+    *   Python packages: `flask`, `SQLAlchemy`, `pandas`, `openpyxl`, `requests`, `easyocr`
 2.  **Clone the Repository:**
 
     ```bash
-    git clone <repository_url>
-    cd <project_directory>
+        git clone https://github.com/CreativeTech730/HUID-Tracker
+    cd HUID-Tracker
     ```
 
 3.  **Configuration:**
-    *   Create a PostgreSQL database named `huid_tracker`.
+    *   Create a SQLite database named `huid_tracker.db`.
     *   Update the database connection settings in `config.py` (database URL, username, password).
 
 ## Key Components
 
-*   **Data Input Module:** `api/v1/routes.py` (handles file uploads).
-*   **Processing Module:** `services/data_service.py` (performs data validation and HUID generation).
-*   **Database Access Layer:** `utils/db_utils.py` (provides functions for database interaction).
-*   **API Module:** `api/v1/routes.py` (defines API endpoints).
-*   **Excel Export Module:** Implemented within `api/v1/routes.py` and utilizes the `pandas` and `openpyxl` libraries.
+*   **Data Input Module:** `app/routes.py` (handles file uploads).
+*   **API Module:** `app/routes.py` (defines API endpoints).
+*   **Excel Export Module:** Implemented within `app/routes.py` and utilizes the `pandas` and `openpyxl` libraries.
 
 ## API Integration
 
-*   Base URL: `/api/v1`
-*   Authentication: API Key in header `X-API-KEY`.
 *   Data Format: JSON
 
 Endpoints:
-*   `POST /huids`: Create new HUIDs.
+*   `POST /upload_excel`: Excel will be uploaded to this route and data from excel will save to tables.
+
     *   Request Body:
         ```json
         {
-          "huid": "string",
-          "data": {
-            "key1": "value1",
-            "key2": "value2"
-          },
-          "status": "active"
+            "file": "path_to_excel_file.xlsx"
         }
         ```
     *   Response: 201 Created, returns the created HUID.
-*   `GET /huids`: Retrieve all HUIDs.
+*   `GET /get_job_items`: Get job items for a specific stage.
     *   Response: 200 OK, returns a list of HUID objects.
-*   `GET /huids/{huid_id}`: Retrieve a specific HUID.
-    *   Response: 200 OK, returns the HUID object. 404 Not Found if HUID doesn't exist.
-*   `PUT /huids/{huid_id}`: Update an existing HUID.
+*   `GET /get_stage_status_summary`: Get the pending and completed status on each stage.
+    *   Response: 200 OK, returns the status summary.
+*   `POST /save_stage_data`: Save Stage wise data.
     *   Request Body: Same as POST.
-    *   Response: 200 OK, returns the updated HUID. 404 Not Found if HUID doesn't exist.
-*   `DELETE /huids/{huid_id}`: Delete an existing HUID.
-    *   Response: 204 No Content. 404 Not Found if HUID doesn't exist.
-*   `POST /api/v1/import_excel`: Import HUIDs from Excel file.
-    *   Request Body: File passed as form data using the 'file' key.
-*   `GET /api/v1/export_excel`: Export HUIDs to Excel file.
-    *   Request Params: data to be exported as query parameters.
+    *   Response: 200 OK, returns the verification_status. 404 error if not found.
+*   `GET /check_completed_records`: Check for completed records to display in stages dropdown.
+    *   Response: 200 OK, returns a list of completed jobno and itemcode.
+*   `GET /list`: List All Records and redirect to list page.
+    *   Render the list of records in list page
+*   `POST /ocr_QC`: Extract text from an image and return expected huid and validation status.
+    *  Response: Json(isvalid, expected_huid(extracted huid)).
 
 ## Database Schema
 
-*   `huids` table:
-    *   `id` (SERIAL PRIMARY KEY)
-    *   `huid` (VARCHAR(255) UNIQUE)
-    *   `data` (JSONB) - Stores arbitrary data associated with the HUID as a JSON object.
-    *   `status` (VARCHAR(50)) - Represents the status of the HUID (e.g., active, inactive, pending).
+*  **User Table:** Stores user information.
+*  **HuidDetails Table:** Stores HUID details.
+*  **QCStage Table:** Stores quality control stage information.
+*  **WeighingStage Table:** Stores weighing stage information.
+*  **HuidCapture Table:** Stores HUID capture information(Completed items data ;ike, status and verification and weights).
 
 ## Extending the Application
 
-*   **Adding New Data Sources:** Implement new data ingestion methods in `api/v1/routes.py` and update `services/data_service.py` to handle the new data format.
-*   **Implementing New Processing Algorithms:** Modify `services/data_service.py` to incorporate new data processing logic.
-*   **Creating New API Endpoints:** Define new API endpoints in `api/v1/routes.py` and implement the corresponding logic in `services/data_service.py`.
+*   **Adding New Data Sources:** Implement new data ingestion methods in `app/routes.py` and add `app/services.py` to handle the new data format.
+*   **Implementing New Processing Algorithms:** Add `app/services.py` to incorporate new data processing logic.
+*   **Creating New API Endpoints:** Define new API endpoints in `app/routes.py` and implement the corresponding logic in `app/services.py`.
 
 ## Converting to Executable
 
@@ -297,43 +356,100 @@ PyInstaller is used to package the HUID-tracker application into a standalone ex
     # huidinstall.spec
     # -*- mode: python ; coding: utf-8 -*-
 
+    import sys
+    import os
+    from pathlib import Path
+    from PyInstaller.utils.hooks import collect_all
+    import logging
+
+    # === Collect packages ===
+    packages = [
+        "passlib", "pdf2image", "pymssql", "fastapi", "webview",
+        "ocrmypdf", "pdfplumber", "SQLAlchemy", "jinja2", "uvicorn"
+    ]
+
+    binaries, datas, hiddenimports = [], [], []
+    for pkg in packages:
+        try:
+            collected = collect_all(pkg)
+            binaries += collected[0]
+            datas += collected[1]
+            hiddenimports += collected[2]
+        except Exception:
+            pass  # avoid crash if package doesn't support collect_all
+
+    # === Application structure ===
+    base_dir = Path(os.getcwd()).resolve()
+
+    # Add app/templates
+    datas += [(str(base_dir / "app" / "templates"), "app/templates")]
+
+    # Add app/static (all subfolders & files)
+    datas += [(str(base_dir / "app" / "static"), "app/static")]
+
+    # Add .py application files from app/
+    for pyfile in (base_dir / "app").glob("*.py"):
+        datas.append((str(pyfile), "app"))
+
+    # Add app.ico
+    datas += [(str(base_dir / "app.ico"), ".")]
+
+    # === Logging Setup ===
+    log_dir = Path(os.getenv("APPDATA")) / "HUID Tracker" / "logs"
+    log_dir.mkdir(parents=True, exist_ok=True)
+    log_file = log_dir / "application.log"
+
+    logging.basicConfig(
+        filename=str(log_file),
+        filemode="a",
+        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+        level=logging.INFO
+    )
+
+    logger = logging.getLogger("pyinstaller-spec")
+    logger.info("PyInstaller spec execution started.")
+
     block_cipher = None
 
+    a = Analysis(
+        ["run.py"],
+        pathex=[os.getcwd()],
+        binaries=binaries,
+        datas=datas,
+        hiddenimports=hiddenimports,
+        hookspath=[],
+        hooksconfig={},
+        runtime_hooks=[],
+        excludes=[],
+        noarchive=False,
+        cipher=block_cipher,
+    )
 
-    a = Analysis(['app.py'],
-                 pathex=['.'],
-                 binaries=[],
-                 datas=[],
-                 hiddenimports=[],
-                 hookspath=[],
-                 hooksconfig={},
-                 runtime_hooks=[],
-                 excludes=[],
-                 win_no_prefer_redirects=False,
-                 win_private_assemblies=False,
-                 cipher=block_cipher,
-                 noarchive=False)
-    pyz = PYZ(a.pure, a.zipped_data,
-                 cipher=block_cipher)
+    pyz = PYZ(a.pure, a.zipped_data, cipher=block_cipher)
 
-    exe = EXE(pyz,
-              a.scripts,
-              a.binaries,
-              a.zipfiles,
-              a.datas,
-              [],
-              name='HUID-tracker',
-              debug=False,
-              bootloader_ignore_signals=False,
-              strip=False,
-              upx=True,
-              upx_exclude=[],
-              runtime_tmpdir=None,
-              console=True,
-              disable_windowed_traceback=False,
-              target_arch=None,
-              codesign_identity=None,
-              entitlements_file=None )
+    exe = EXE(
+        pyz,
+        a.scripts,
+        a.binaries,
+        a.zipfiles,
+        a.datas,
+        [],
+        name="HUID-Tracker",
+        debug=False,
+        bootloader_ignore_signals=False,
+        strip=False,
+        upx=True,
+        upx_exclude=[],
+        runtime_tmpdir=None,
+        console=False,
+        disable_windowed_traceback=False,
+        argv_emulation=False,
+        target_arch=None,
+        codesign_identity=None,
+        entitlements_file=None,
+        icon=str(base_dir / "app.ico"),
+    )
+
     ```
 
 2.  **Running PyInstaller:**
@@ -364,3 +480,8 @@ PyInstaller is used to package the HUID-tracker application into a standalone ex
 3.  Deploy the application to a web server (e.g., using Gunicorn or uWSGI).
 4.  Ensure the necessary Python packages are installed.
 
+Convert into exe file using PyInstaller:
+
+```shell
+pyinstaller --clean huidinstall.spec
+```

@@ -159,6 +159,7 @@ def ocr_qc():
             "error": str(e)
         }), 500
 
+# List all records
 @bp.route("/list")
 def list_records():
     try:
@@ -190,7 +191,7 @@ def list_records():
         current_app.logger.error(f"Error loading records: {str(e)}")
         return render_template("error.html", message="Failed to load records"), 500
 
-#store a data from excel to databases => huiddetails, stage1,stage2,stage3
+#store a data from excel to databases => huiddetails, stage1,stage2, etc if stages extend
 @bp.route("/upload_excel", methods=["POST"])
 def upload_excel():
     file = request.files.get("file")
@@ -290,6 +291,7 @@ def upload_excel():
         current_app.logger.error(f"Excel upload error: {str(e)}")
         return jsonify({"success": False, "error": f"Processing error: {str(e)}"}), 500
 
+# Get job items for a specific stage
 @bp.route("/get_job_items")
 def get_job_items():
     stage = request.args.get('stage', 'QC')  # Default to QC now
@@ -399,7 +401,8 @@ def get_stage_status_summary():
     except Exception as e:
         current_app.logger.error(f"Error in get_stage_status_summary: {str(e)}")
         return jsonify({"success": False, "error": str(e)}), 500
-    
+
+# Save stage data
 @bp.route("/save_stage_data", methods=["POST"])
 def save_stage_data():
     stage = request.form.get('stage', '').strip()
@@ -501,6 +504,7 @@ def save_stage_data():
         db.session.rollback()
         return jsonify({"success": False, "error": str(e)}), 500
 
+# Update HUID capture record
 def update_huid_capture(job_no, itemcode):
     """Update or create HuidCapture record when any stage is completed"""
     stage1 = QCStage.query.filter_by(job_no=job_no, itemcode=itemcode).first()
@@ -535,7 +539,8 @@ def update_huid_capture(job_no, itemcode):
         huid_capture.verification = 'not_verified'
     
     db.session.commit()
-     
+    
+
 @bp.route("/save_all_completed", methods=["POST"])
 def save_all_completed():
     if not request.is_json:
@@ -623,6 +628,7 @@ def save_all_completed():
             "error": f"Database error: {str(e)}"
         }), 500
     
+#
 @bp.route("/check_completed_records")
 def check_completed_records():
     try:
