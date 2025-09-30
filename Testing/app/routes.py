@@ -540,7 +540,6 @@ def update_huid_capture(job_no, itemcode):
     
     db.session.commit()
     
-
 @bp.route("/save_all_completed", methods=["POST"])
 def save_all_completed():
     if not request.is_json:
@@ -628,7 +627,6 @@ def save_all_completed():
             "error": f"Database error: {str(e)}"
         }), 500
     
-#
 @bp.route("/check_completed_records")
 def check_completed_records():
     try:
